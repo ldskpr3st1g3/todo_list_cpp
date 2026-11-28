@@ -158,9 +158,9 @@ class TestGeneral:
             "refresh_token" : TestGeneral.user_refresh_token
         }
         response = requests.post(f"{BASE_URL}/api/v1/users/refresh",json=payload)
-        assert response.status_code == 201
+        assert response.status_code == 200
         result = response.json()
-        assert "message" in result and result["message"] == "New tokens created"
+        assert "message" in result and result["message"] == "Successful rotation"
         assert "status" in result and result["status"] == "Success"
         assert "data" in result
         user_data = result["data"]
@@ -176,7 +176,7 @@ class TestGeneral:
             "refresh_token" : TestGeneral.user_refresh_token + "1"
         }
         response = requests.post(f"{BASE_URL}/api/v1/users/refresh", json=payload)
-        assert response.status_code == 404
+        assert response.status_code == 401
         result = response.json()
         assert "status" in result and result["status"] == "Error"
         assert "message" in result and result["message"] == "Token not found"
@@ -187,7 +187,7 @@ class TestGeneral:
         response = requests.patch(f"{BASE_URL}/api/v1/users/me/logout", headers={"Authorization" : f"Bearer {TestGeneral.user_access_token}"})
         assert response.status_code == 200
         result = response.json()
-        assert "message" in result and result["message"] == "Success log out"
+        assert "message" in result and result["message"] == "Log out success"
         assert "status" in result and result["status"] == "Success"
 
 
@@ -391,7 +391,7 @@ class TestGeneral:
         response = requests.patch(f"{BASE_URL}/api/v1/users/me/public",json=payload, headers={"Authorization" : f"Bearer {TestGeneral.user2_access_token}"})
         assert response.status_code == 409
         result = response.json()
-        assert "message" in result  and result["message"] == "Duplicate key"
+        assert "message" in result  and result["message"] == "User with this phone already exists"
 
 
     def test_30_change_user_private_data_succes(self):
