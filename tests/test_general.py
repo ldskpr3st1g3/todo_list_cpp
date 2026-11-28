@@ -160,7 +160,7 @@ class TestGeneral:
         response = requests.post(f"{BASE_URL}/api/v1/users/refresh",json=payload)
         assert response.status_code == 200
         result = response.json()
-        assert "message" in result and result["message"] == "New tokens created"
+        assert "message" in result and result["message"] == "Successful rotation"
         assert "status" in result and result["status"] == "Success"
         assert "data" in result
         user_data = result["data"]
@@ -391,7 +391,7 @@ class TestGeneral:
         response = requests.patch(f"{BASE_URL}/api/v1/users/me/public",json=payload, headers={"Authorization" : f"Bearer {TestGeneral.user2_access_token}"})
         assert response.status_code == 409
         result = response.json()
-        assert "message" in result  and result["message"] == "Duplicate key"
+        assert "message" in result  and result["message"] == "User with this phone already exists"
 
 
     def test_30_change_user_private_data_succes(self):
