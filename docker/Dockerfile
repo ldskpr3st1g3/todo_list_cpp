@@ -72,11 +72,9 @@ COPY --from=builder /usr/local/lib/libjsoncpp.so* /usr/local/lib/
 RUN ldconfig
 
 COPY --from=builder /app/build_app/petty_plusik ./
-COPY --from=builder /app/config.json ./
-
-RUN ln -s /app/config.json /config.json
+COPY --from=builder /app/config/config.json ./config/config.json
 
 EXPOSE 8080
 
 # ВАЖНО: Указываем путь к конфигу явно
-CMD ["./petty_plusik", "-c", "/app/config.json"]
+CMD ["./petty_plusik", "-c", "/app/config/config.json"]

@@ -36,37 +36,29 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(jwt-cpp)
 
 
-add_executable(${PROJECT_NAME} main.cc CpuThreadPool.cc)
+add_executable(${PROJECT_NAME} src/main.cc)
 
 # CONFIGURE_DEPENDS заставляет CMake проверять появление новых файлов при каждой сборке
-file(GLOB_RECURSE CTL_SRC CONFIGURE_DEPENDS "controllers/*.cc" "controllers/*.cpp")
-file(GLOB_RECURSE FILTER_SRC CONFIGURE_DEPENDS "filters/*.cc" "filters/*.cpp")
-file(GLOB_RECURSE PLUGIN_SRC CONFIGURE_DEPENDS "plugins/*.cc" "plugins/*.cpp")
-file(GLOB_RECURSE MODEL_SRC CONFIGURE_DEPENDS "models/*.cc" "models/*.cpp")
-file(GLOB_RECURSE SERVICE_SRC CONFIGURE_DEPENDS "services/*.cc" "services/*.cpp")
-file(GLOB_RECURSE REPO_SRC CONFIGURE_DEPENDS "repositories/*.cc" "repositories/*.cpp")
-file(GLOB_RECURSE DTO_SRC CONFIGURE_DEPENDS "dto/*.cc" "dto/*.cpp")
+file(GLOB_RECURSE APP_SOURCES CONFIGURE_DEPENDS
+    "src/concurrency/*.cc" "src/concurrency/*.cpp"
+    "src/controllers/*.cc" "src/controllers/*.cpp"
+    "src/dto/*.cc" "src/dto/*.cpp"
+    "src/filters/*.cc" "src/filters/*.cpp"
+    "src/models/*.cc" "src/models/*.cpp"
+    "src/plugins/*.cc" "src/plugins/*.cpp"
+    "src/repositories/*.cc" "src/repositories/*.cpp"
+    "src/services/*.cc" "src/services/*.cpp"
+    "src/utils/*.cc" "src/utils/*.cpp"
+)
 
 drogon_create_views(${PROJECT_NAME} ${CMAKE_CURRENT_SOURCE_DIR}/views
                     ${CMAKE_CURRENT_BINARY_DIR})
 
 target_include_directories(${PROJECT_NAME}
-                           PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
-                                   ${CMAKE_CURRENT_SOURCE_DIR}/models
-                                   ${CMAKE_CURRENT_SOURCE_DIR}/services
-                                   ${CMAKE_CURRENT_SOURCE_DIR}/dto
-                                   ${CMAKE_CURRENT_SOURCE_DIR}/reposirories
-                                   ${SODIUM_INCLUDE_DIRS}) 
+                           PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
+                                   ${SODIUM_INCLUDE_DIRS})
 
-target_sources(${PROJECT_NAME}
-               PRIVATE
-               ${CTL_SRC}
-               ${FILTER_SRC}
-               ${PLUGIN_SRC}
-               ${MODEL_SRC}
-               ${SERVICE_SRC}
-               ${REPO_SRC}
-               ${DTO_SRC})
+target_sources(${PROJECT_NAME} PRIVATE ${APP_SOURCES})
 
 target_link_libraries(${PROJECT_NAME} PRIVATE 
     Drogon::Drogon
