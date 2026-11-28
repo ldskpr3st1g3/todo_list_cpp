@@ -189,6 +189,11 @@ auto UserService::editPublicData(UserDto &&new_user_info)
     co_await user_repo_ptr->Update(current_user);
   } catch (const drogon::orm::DrogonDbException &e) {
     ErrorLogger::printDatabaseError(__func__, e);
+    std::string error = e.base().what();
+    if (error.find("23505") != std::string::npos ||
+        error.find("duplicate key") != std::string::npos)
+      co_return std::make_pair(std::nullopt,
+                               drogon::HttpStatusCode::k409Conflict);
     co_return std::make_pair(std::nullopt,
                              drogon::HttpStatusCode::k500InternalServerError);
   }
