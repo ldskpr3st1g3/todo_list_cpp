@@ -26,6 +26,7 @@ services:
 
   # Твое C++20 Drogon приложение
   app:
+    image: petty_plusik:latest
     build:
       context: .
       dockerfile: docker/Dockerfile
