@@ -423,7 +423,7 @@ auto UserController::editPublicData(const drogon::HttpRequestPtr request)
         "User not found", drogon::HttpStatusCode::k404NotFound);
   case drogon::HttpStatusCode::k409Conflict:
     co_return ResponseBuilder::createError(
-        "User with this phone aldready exists",
+        "User with this phone already exists",
         drogon::HttpStatusCode::k409Conflict);
   default:
     co_return ResponseBuilder::createError("Internal error", std::move(status));
