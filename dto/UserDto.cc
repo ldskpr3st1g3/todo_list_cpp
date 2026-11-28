@@ -4,9 +4,9 @@
 
 auto UserDto::toJson() const & -> Json::Value {
   Json::Value json;
-  json["email"] = email_;
-  json["login"] = login_;
-  json["id"] = id_;
+  json["email"] = *email_;
+  json["login"] = *login_;
+  json["id"] = *id_;
   if (phone_)
     json["phone"] = *phone_;
   if (age_)
@@ -19,9 +19,9 @@ auto UserDto::toJson() const & -> Json::Value {
 
 auto UserDto::toJson() && -> Json::Value {
   Json::Value json;
-  json["email"] = std::move(email_);
-  json["login"] = std::move(login_);
-  json["id"] = std::move(id_);
+  json["email"] = std::move(*email_);
+  json["login"] = std::move(*login_);
+  json["id"] = std::move(*id_);
   if (phone_)
     json["phone"] = std::move(*phone_);
   if (age_)
@@ -45,11 +45,11 @@ UserDto::UserDto(const drogon_model::notes_db::Users &user)
 
 UserDto::UserDto(std::shared_ptr<Json::Value> json) {
   auto &j = *json;
-  if (j.isMember("id") && j["is"].isInt())
+  if (j.isMember("id") && j["id"].isInt())
     id_ = j["id"].asInt();
   if (j.isMember("email") && j["email"].isString())
     email_ = j["email"].asString();
-  if (j.isMember("login") && j["login"].isInt())
+  if (j.isMember("login") && j["login"].isString())
     login_ = j["login"].asString();
   if (j.isMember("username") && j["username"].isString())
     username_ = j["username"].asString();
@@ -57,4 +57,8 @@ UserDto::UserDto(std::shared_ptr<Json::Value> json) {
     age_ = j["age"].asInt();
   if (j.isMember("phone") && j["phone"].isString())
     phone_ = j["phone"].asString();
+  if (j.isMember("password"))
+    password_ = j["password"].asString();
+  if(j.isMember("new_password")) new_password_ = j["new_password"].asString();
 }
+

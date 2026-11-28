@@ -15,19 +15,17 @@ public:
                        std::shared_ptr<TokenService> ts)
       : user_repo_ptr(std::move(urp)), token_service(std::move(ts)) {}
 
-  auto DeleteUserById(int32_t pk) -> drogon::Task<std::optional<int32_t>>;
-  auto AuthorizeUser(std::shared_ptr<Json::Value> payload) -> drogon::Task<
+  auto deleteUserById(int32_t pk) -> drogon::Task<std::optional<int32_t>>;
+  auto authorizeUser(std::shared_ptr<Json::Value> payload) -> drogon::Task<
       std::pair<std::optional<Json::Value>, drogon::HttpStatusCode>>;
-  auto GetUserById(int pk)
+  auto getUserById(int pk)
       -> drogon::Task<std::pair<std::optional<drogon_model::notes_db::Users>,
                                 drogon::HttpStatusCode>>;
-  auto RegisterUser(std::shared_ptr<Json::Value> payload) -> drogon::Task<
+  auto registerUser(std::shared_ptr<Json::Value> payload) -> drogon::Task<
       std::pair<std::optional<UserDto>, drogon::HttpStatusCode>>;
-  auto EditPublicData(std::shared_ptr<Json::Value> &json_ptr, int32_t user_id)
-      -> drogon::Task<
-          std::pair<std::optional<UserDto>, drogon::HttpStatusCode>>;
+  auto editPublicData(UserDto &&new_user_info) -> drogon::Task<
+      std::pair<std::optional<UserDto>, drogon::HttpStatusCode>>;
 
-  auto EditPrivateData(std::shared_ptr<Json::Value> &json_ptr, int32_t user_id)
-      -> drogon::Task<
-          std::pair<std::optional<UserDto>, drogon::HttpStatusCode>>;
+  auto editPrivateData(UserDto &&new_user_info) -> drogon::Task<
+      std::pair<std::optional<UserDto>, drogon::HttpStatusCode>>;
 };

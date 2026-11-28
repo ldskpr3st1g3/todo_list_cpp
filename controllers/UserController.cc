@@ -5,6 +5,7 @@
 #include "plugins/TokenServicePlugin.h"
 #include "plugins/UserServicePlugin.h"
 #include <cstdint>
+#include <drogon/HttpRequest.h>
 #include <drogon/HttpResponse.h>
 #include <drogon/HttpTypes.h>
 #include <drogon/orm/CoroMapper.h>
@@ -82,7 +83,7 @@ auto UserController::Registration(const drogon::HttpRequestPtr request)
         drogon::HttpStatusCode::k400BadRequest,
         JsonBuilder::createErrorJsonByVector(std::move(errors)));
   auto service = drogon::app().getPlugin<UserServicePlugin>()->getService();
-  auto [data, status] = co_await service->RegisterUser(json_ptr);
+  auto [data, status] = co_await service->registerUser(json_ptr);
   switch (status) {
   case drogon::HttpStatusCode::k201Created:
     co_return ResponseBuilder::createSuccess("User created", std::move(status),
@@ -109,7 +110,7 @@ auto UserController::Authorization(const drogon::HttpRequestPtr request)
         drogon::HttpStatusCode::k400BadRequest,
         JsonBuilder::createErrorJsonByVector(std::move(errors)));
   auto service = drogon::app().getPlugin<UserServicePlugin>()->getService();
-  auto [data, status] = co_await service->AuthorizeUser(json_ptr);
+  auto [data, status] = co_await service->authorizeUser(json_ptr);
   switch (status) {
   case drogon::HttpStatusCode::k200OK:
     co_return ResponseBuilder::createSuccess(
@@ -342,7 +343,7 @@ auto UserController::Me(const drogon::HttpRequestPtr request)
     -> drogon::Task<drogon::HttpResponsePtr> {
   int32_t user_id = request->attributes()->get<int32_t>("sub");
   auto service = drogon::app().getPlugin<UserServicePlugin>()->getService();
-  auto [user, status] = co_await service->GetUserById(user_id);
+  auto [user, status] = co_await service->getUserById(user_id);
   switch (status) {
   case drogon::HttpStatusCode::k200OK:
     co_return ResponseBuilder::createSuccess("Current user", std::move(status),
@@ -410,18 +411,22 @@ auto UserController::editPublicData(const drogon::HttpRequestPtr request)
     co_return ResponseBuilder::createError("Invalid Json or no Json provided");
   auto service = drogon::app().getPlugin<UserServicePlugin>()->getService();
   auto user_id = request->attributes()->get<int32_t>("sub");
-  auto [result, status] = co_await service->EditPublicData(json_ptr, user_id);
+  auto user_dto = UserDto(json_ptr);
+  user_dto.id_ = user_id;
+  auto [result, status] = co_await service->editPublicData(std::move(user_dto));
   switch (status) {
   case drogon::HttpStatusCode::k200OK:
     co_return ResponseBuilder::createSuccess("User edited", std::move(status),
                                              std::move(*result).toJson());
+  case drogon::HttpStatusCode::k404NotFound:
+    co_return ResponseBuilder::createError(
+        "User not found", drogon::HttpStatusCode::k404NotFound);
   default:
     co_return ResponseBuilder::createError("Internal error", std::move(status));
   }
 }
 
 #if 0
-
 auto UserController::editPublicData(const drogon::HttpRequestPtr request)
     -> drogon ::Task<drogon::HttpResponsePtr> {
   auto user_id = request->attributes()->get<int32_t>("sub");
@@ -551,6 +556,45 @@ auto UserController::editPrivateData(const drogon::HttpRequestPtr request)
 }
 
 #endif
+
+auto UserController::editPrivateData(const drogon::HttpRequestPtr request)
+    -> drogon::Task<drogon::HttpResponsePtr> {
+  auto json_ptr = request->getJsonObject();
+  auto errors = JsonValidate::validateJson(
+      json_ptr, JsonValidate::optionalNotEmpty<std::string>("login"),
+      JsonValidate::optionalNotEmpty<std::string>("email"),
+      JsonValidate::optionalNotEmpty<std::string>("new_password"),
+      JsonValidate::required<std::string>("password"));
+  if (!errors.empty())
+    co_return ResponseBuilder::createError(
+        "Invalid Json or no Json provided",
+        drogon::HttpStatusCode::k400BadRequest,
+        JsonBuilder::createErrorJsonByVector(std::move(errors)));
+  auto service = drogon::app().getPlugin<UserServicePlugin>()->getService();
+  auto user_dto = UserDto(json_ptr);
+  user_dto.id_ = request->attributes()->get<int32_t>("sub");
+  auto [result, status] =
+      co_await service->editPrivateData(std::move(user_dto));
+  switch (status) {
+  case drogon::HttpStatusCode::k200OK:
+    co_return ResponseBuilder::createSuccess("User edited",
+                                             drogon::HttpStatusCode::k200OK,
+                                             std::move(*result).toJson());
+  case drogon::HttpStatusCode::k403Forbidden:
+    co_return ResponseBuilder::createError(
+        "Access denied", drogon::HttpStatusCode::k403Forbidden);
+  case drogon::HttpStatusCode::k404NotFound:
+    co_return ResponseBuilder::createError(
+        "User not found", drogon::HttpStatusCode::k404NotFound);
+  case drogon::HttpStatusCode::k409Conflict:
+    co_return ResponseBuilder::createError(
+        "User with this email or login already exists",
+        drogon::HttpStatusCode::k409Conflict);
+  default:
+    co_return ResponseBuilder::createError(
+        "Internal error", drogon::HttpStatusCode::k500InternalServerError);
+  }
+}
 
 auto UserController::SignOutFromAllDevices(const drogon::HttpRequestPtr request)
     -> drogon::Task<drogon::HttpResponsePtr> {

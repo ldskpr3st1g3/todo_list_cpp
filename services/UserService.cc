@@ -11,7 +11,7 @@
 #include <trantor/net/EventLoop.h>
 #include <trantor/net/EventLoopThreadPool.h>
 
-auto HashPassword(std::string &&password)
+auto hashPassword(std::string password)
     -> drogon::Task<std::optional<std::string>> {
   try {
     auto opt = co_await run_in_pool(
@@ -26,7 +26,7 @@ auto HashPassword(std::string &&password)
   }
 }
 
-auto VerifyPassword(std::string &&password, std::string &&password_hash)
+auto verifyPassword(std::string password, std::string password_hash)
     -> drogon::Task<bool> {
   bool flag = 0;
   try {
@@ -45,7 +45,35 @@ auto VerifyPassword(std::string &&password, std::string &&password_hash)
   co_return true;
 }
 
-auto UserService::AuthorizeUser(std::shared_ptr<Json::Value> payload)
+auto ApplyPublicUserData(UserDto &&new_user_info,
+                         drogon_model::notes_db::Users &user) -> void {
+  if (new_user_info.username_)
+    user.setUsername(std::move(*new_user_info.username_));
+  if (new_user_info.age_)
+    user.setAge(*new_user_info.age_);
+  if (new_user_info.phone_)
+    user.setPhone(std::move(*new_user_info.phone_));
+}
+
+auto ApplyPrivateUserData(UserDto &&new_user_info,
+                          drogon_model::notes_db::Users &user)
+    -> drogon::Task<bool> {
+  if (new_user_info.email_)
+    user.setEmail(std::move(*new_user_info.email_));
+  if (new_user_info.login_)
+    user.setLogin(std::move(*new_user_info.login_));
+  if (new_user_info.new_password_) {
+    auto new_password_hash =
+        co_await hashPassword(std::move(*new_user_info.new_password_));
+    if (new_password_hash)
+      user.setPasswordHash(std::move(*new_password_hash));
+    else
+      co_return false;
+  }
+  co_return true;
+}
+
+auto UserService::authorizeUser(std::shared_ptr<Json::Value> payload)
     -> drogon::Task<
         std::pair<std::optional<Json::Value>, drogon::HttpStatusCode>> {
   auto &j = *payload;
@@ -64,7 +92,7 @@ auto UserService::AuthorizeUser(std::shared_ptr<Json::Value> payload)
                              drogon::HttpStatusCode::k500InternalServerError);
   }
   auto input_password = j["password"].asString();
-  auto flag = co_await VerifyPassword(std::move(input_password),
+  auto flag = co_await verifyPassword(std::move(input_password),
                                       std::move(user_password));
   if (!flag)
     co_return std::make_pair(std::nullopt,
@@ -77,7 +105,7 @@ auto UserService::AuthorizeUser(std::shared_ptr<Json::Value> payload)
                              drogon::HttpStatusCode::k500InternalServerError);
 }
 
-auto UserService::GetUserById(int pk)
+auto UserService::getUserById(int pk)
     -> drogon::Task<std::pair<std::optional<drogon_model::notes_db::Users>,
                               drogon::HttpStatusCode>> {
   drogon_model::notes_db::Users user;
@@ -93,7 +121,7 @@ auto UserService::GetUserById(int pk)
   }
 }
 
-auto UserService::DeleteUserById(int32_t pk)
+auto UserService::deleteUserById(int32_t pk)
     -> drogon::Task<std::optional<int32_t>> {
   try {
     co_return co_await user_repo_ptr->deleteById(pk);
@@ -103,7 +131,7 @@ auto UserService::DeleteUserById(int32_t pk)
   }
 }
 
-auto UserService::RegisterUser(std::shared_ptr<Json::Value> payload)
+auto UserService::registerUser(std::shared_ptr<Json::Value> payload)
     -> drogon::Task<std::pair<std::optional<UserDto>, drogon::HttpStatusCode>> {
   auto &j = *payload;
   try {
@@ -120,7 +148,7 @@ auto UserService::RegisterUser(std::shared_ptr<Json::Value> payload)
                              drogon::HttpStatusCode::k500InternalServerError);
   }
   auto password = j["password"].asString();
-  auto password_hash = co_await HashPassword(std::move(password));
+  auto password_hash = co_await hashPassword(std::move(password));
   if (!password_hash)
     co_return std::make_pair(std::nullopt,
                              drogon::HttpStatusCode::k500InternalServerError);
@@ -143,47 +171,66 @@ auto UserService::RegisterUser(std::shared_ptr<Json::Value> payload)
   co_return std::make_pair(UserDto(user), drogon::HttpStatusCode::k201Created);
 }
 
-auto UserService::EditPublicData(std::shared_ptr<Json::Value> &json_ptr,
-                                 int32_t user_id)
+auto UserService::editPublicData(UserDto &&new_user_info)
     -> drogon::Task<std::pair<std::optional<UserDto>, drogon::HttpStatusCode>> {
-  drogon_model::notes_db::Users user_info;
-  try {
-    user_info = co_await user_repo_ptr->getById(user_id);
-  } catch (const drogon::orm::DrogonDbException &e) {
-    ErrorLogger::printDatabaseError(__func__, e);
-    co_return std::make_pair(std::nullopt,
-                             drogon::HttpStatusCode::k500InternalServerError);
-  }
-  if (json_ptr->isMember("age"))
-    user_info.setAge((*json_ptr)["age"].asInt());
-  if (json_ptr->isMember("phone"))
-    user_info.setPhone((*json_ptr)["phone"].asString());
-  if (json_ptr->isMember("username"))
-    user_info.setUsername((*json_ptr)["username"].asString());
-  try {
-    co_await user_repo_ptr->Update(user_info);
-  } catch (const drogon::orm::DrogonDbException &e) {
-    ErrorLogger::printDatabaseError(__func__, e);
-    co_return std::make_pair(std::nullopt,
-                             drogon::HttpStatusCode::k500InternalServerError);
-  }
-  co_return std::make_pair(UserDto(std::move(user_info)),
-                           drogon::HttpStatusCode::k200OK);
-}
-
-#if 0
-
-auto UserService::EditPrivateData(std::shared_ptr<Json::Value> &json_ptr, int32_t user_id) -> drogon::Task<std::pair<std::optional<UserDto>, drogon::HttpStatusCode>> {
-  
-  auto password = ((*json_ptr)["password"].asString());
   drogon_model::notes_db::Users current_user;
   try {
-    current_user = co_await user_repo_ptr->getById(user_id);
-  } catch(const drogon::orm::UnexpectedRows&) {
-    co_return std::make_pair(std::nullopt, drogon::HttpStatusCode::k404NotFound);
-  } catch(const drogon::orm::DrogonDbException& e) {
+    current_user = co_await user_repo_ptr->getById(*new_user_info.id_);
+  } catch (const drogon::orm::UnexpectedRows &e) {
+    co_return std::make_pair(std::nullopt,
+                             drogon::HttpStatusCode::k404NotFound);
+  } catch (const drogon::orm::DrogonDbException &e) {
     ErrorLogger::printDatabaseError(__func__, e);
-    co_return std::make_pair(std::nullopt, drogon::HttpStatusCode::k500InternalServerError);
+    co_return std::make_pair(std::nullopt,
+                             drogon::HttpStatusCode::k500InternalServerError);
   }
+  ApplyPublicUserData(std::move(new_user_info), current_user);
+  try {
+    co_await user_repo_ptr->Update(current_user);
+  } catch (const drogon::orm::DrogonDbException &e) {
+    ErrorLogger::printDatabaseError(__func__, e);
+    co_return std::make_pair(std::nullopt,
+                             drogon::HttpStatusCode::k500InternalServerError);
+  }
+  co_return std::make_pair(UserDto(current_user), drogon::k200OK);
 }
-#endif
+
+auto UserService::editPrivateData(UserDto &&new_user_info)
+    -> drogon::Task<std::pair<std::optional<UserDto>, drogon::HttpStatusCode>> {
+  drogon_model::notes_db::Users current_user;
+  try {
+    current_user = co_await user_repo_ptr->getById(*new_user_info.id_);
+  } catch (const drogon::orm::UnexpectedRows &e) {
+    co_return std::make_pair(std::nullopt,
+                             drogon::HttpStatusCode::k404NotFound);
+  } catch (const drogon::orm::DrogonDbException &e) {
+    ErrorLogger::printDatabaseError(__func__, e);
+    co_return std::make_pair(std::nullopt,
+                             drogon::HttpStatusCode::k500InternalServerError);
+  }
+  auto password_check =
+      co_await verifyPassword(std::move(*new_user_info.password_),
+                              current_user.getValueOfPasswordHash());
+  if (!password_check)
+    co_return std::make_pair(std::nullopt,
+                             drogon::HttpStatusCode::k403Forbidden);
+  auto update_check =
+      co_await ApplyPrivateUserData(std::move(new_user_info), current_user);
+  if (!update_check)
+    co_return std::make_pair(std::nullopt,
+                             drogon::HttpStatusCode::k500InternalServerError);
+  try {
+    co_await user_repo_ptr->Update(current_user);
+  } catch (const drogon::orm::DrogonDbException &e) {
+    ErrorLogger::printDatabaseError(__func__, e);
+    std::string error = e.base().what();
+    if (error.find("23505") != std::string::npos ||
+        error.find("duplicate key") != std::string::npos)
+      co_return std::make_pair(std::nullopt,
+                               drogon::HttpStatusCode::k409Conflict);
+    co_return std::make_pair(std::nullopt,
+                             drogon::HttpStatusCode::k500InternalServerError);
+  }
+  co_return std::make_pair(UserDto(current_user),
+                           drogon::HttpStatusCode::k200OK);
+}
