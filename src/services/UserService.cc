@@ -134,19 +134,6 @@ auto UserService::deleteUserById(int32_t pk)
 auto UserService::registerUser(std::shared_ptr<Json::Value> payload)
     -> drogon::Task<std::pair<std::optional<UserDto>, drogon::HttpStatusCode>> {
   auto &j = *payload;
-  try {
-    auto first_check =
-        co_await user_repo_ptr->getUserByEmail(j["email"].asString());
-    auto second_check =
-        co_await user_repo_ptr->getUserByLogin(j["login"].asString());
-    if (first_check || second_check)
-      co_return std::make_pair(std::nullopt,
-                               drogon::HttpStatusCode::k409Conflict);
-  } catch (const drogon::orm::DrogonDbException &e) {
-    ErrorLogger::printDatabaseError(__func__, e);
-    co_return std::make_pair(std::nullopt,
-                             drogon::HttpStatusCode::k500InternalServerError);
-  }
   auto password = j["password"].asString();
   auto password_hash = co_await hashPassword(std::move(password));
   if (!password_hash)
