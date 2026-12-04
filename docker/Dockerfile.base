@@ -1,0 +1,41 @@
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    cmake \
+    git \
+    pkg-config \
+    libsodium-dev \
+    libssl-dev \
+    zlib1g-dev \
+    uuid-dev \
+    libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Собираем jsoncpp из исходников
+RUN git clone --depth 1 https://github.com/open-source-parsers/jsoncpp.git && \
+    cd jsoncpp && \
+    mkdir build && cd build && \
+    cmake .. -DCMAKE_BUILD_TYPE=Release \
+             -DBUILD_SHARED_LIBS=ON \
+             -DJSONCPP_WITH_TESTS=OFF \
+             -DJSONCPP_WITH_POST_BUILD_UNITTEST=OFF && \
+    make -j$(nproc) && \
+    make install && \
+    cd /app && rm -rf jsoncpp
+
+# Собираем Drogon из исходников
+RUN git clone --depth 1 https://github.com/drogonframework/drogon.git && \
+    cd drogon && \
+    git submodule update --init --depth 1 && \
+    mkdir build && cd build && \
+    cmake .. -DCMAKE_BUILD_TYPE=Release && \
+    make -j$(nproc) && \
+    make install && \
+    cd /app && rm -rf drogon
+
+RUN ldconfig

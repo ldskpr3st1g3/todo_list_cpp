@@ -1,0 +1,46 @@
+# =============================================================================
+# ЭТАП 1: Сборка приложения на базе готового образа с Drogon
+# =============================================================================
+ARG BASE_IMAGE=ghcr.io/ldskpr3st1g3/todo_list_cpp-base:latest
+FROM ${BASE_IMAGE} AS builder
+
+WORKDIR /app
+
+COPY CMakeLists.txt ./
+COPY src ./src
+COPY views ./views
+COPY config ./config
+
+RUN mkdir -p build_app && cd build_app \
+    && cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=20 \
+    && make -j$(nproc)
+
+# =============================================================================
+# ЭТАП 2: Финальный легкий образ (Runtime)
+# =============================================================================
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y \
+    libpq5 \
+    libssl3 \
+    zlib1g \
+    libuuid1 \
+    libsodium23 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY --from=builder /usr/local/lib/libdrogon.so* /usr/local/lib/
+COPY --from=builder /usr/local/lib/libtrantor.so* /usr/local/lib/
+COPY --from=builder /usr/local/lib/libjsoncpp.so* /usr/local/lib/
+
+RUN ldconfig
+
+COPY --from=builder /app/build_app/petty_plusik ./
+COPY --from=builder /app/config/config.json ./config/config.json
+
+EXPOSE 8080
+
+CMD ["./petty_plusik", "-c", "/app/config/config.json"]
