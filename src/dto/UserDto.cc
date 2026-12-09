@@ -2,6 +2,8 @@
 #include "models/Users.h"
 #include <json/value.h>
 
+using drogon_model::notes_db::Users;
+
 auto UserDto::toJson() const & -> Json::Value {
   Json::Value json;
   json["email"] = *email_;
@@ -31,7 +33,7 @@ auto UserDto::toJson() && -> Json::Value {
   return json;
 }
 
-UserDto::UserDto(const drogon_model::notes_db::Users &user)
+UserDto::UserDto(const Users &user)
     : login_(user.getValueOfLogin()), email_(user.getValueOfEmail()) {
   if (user.getUsername())
     username_ = user.getValueOfUsername();

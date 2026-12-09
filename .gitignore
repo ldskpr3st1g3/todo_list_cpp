@@ -580,3 +580,7 @@ build/
 tests/test_config.json
 
 config.json
+config/
+
+reviews/
+

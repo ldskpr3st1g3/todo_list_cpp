@@ -1,6 +1,6 @@
 #include "filters/AccessFilter.h"
+#include "plugins/NoteServicePlugin.h"
 #include "utils/ResponseBuilder.h"
-#include "models/UsersNotes.h"
 #include <drogon/HttpTypes.h>
 #include <drogon/drogon.h>
 #include <drogon/utils/coroutine.h>
@@ -22,29 +22,17 @@ auto AccessFilter::myFilter(const drogon::HttpRequestPtr& request)
     co_return ResponseBuilder::createError("Invalid note ID format",
                                            drogon::HttpStatusCode::k400BadRequest);
   }
-  auto db = drogon::app().getDbClient();
-  drogon::orm::CoroMapper<drogon_model::notes_db::UsersNotes> un_mapper(db);
-  if (!db) {
-    LOG_ERROR << "DATABASE CONNECTION ERROR";
-    co_return ResponseBuilder::createError("Database connection error",
-                                           drogon::HttpStatusCode::k500InternalServerError);
-  }
-  try {
-    auto conjuction = co_await un_mapper.findBy(
-        drogon::orm::Criteria(drogon_model::notes_db::UsersNotes::Cols::_note_id,
-                              drogon::orm::CompareOperator::EQ, note_id) &&
-        drogon::orm::Criteria(drogon_model::notes_db::UsersNotes::Cols::_user_id,
-                              drogon::orm::CompareOperator::EQ, user_id));
-    if (conjuction.empty())
-      co_return ResponseBuilder::createError("Access denied",
-                                             drogon::HttpStatusCode::k403Forbidden);
 
-    auto role = *conjuction[0].getRole();
-    request->attributes()->insert("role", role);
-
+  auto service = drogon::app().getPlugin<NoteServicePlugin>()->getService();
+  auto [role, status] = co_await service->getUserNoteRole(user_id, note_id);
+  switch (status) {
+  case drogon::HttpStatusCode::k200OK:
+    request->attributes()->insert("role", std::move(*role));
     co_return std::nullopt;
-  } catch (const drogon::orm::DrogonDbException& error) {
-    LOG_ERROR << "DATABASE ERROR: " << error.base().what();
+  case drogon::HttpStatusCode::k403Forbidden:
+    co_return ResponseBuilder::createError("Access denied",
+                                           drogon::HttpStatusCode::k403Forbidden);
+  default:
     co_return ResponseBuilder::createError("Database error",
                                            drogon::HttpStatusCode::k500InternalServerError);
   }
