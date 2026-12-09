@@ -125,6 +125,13 @@
             "config": {
                 "some_setting": "value"
             }
+        },
+        {
+            "name": "NoteServicePlugin",
+            "dependencies": [],
+            "config": {
+                "some_setting": "value"
+            }
         }
     ],
     "custom_config": {

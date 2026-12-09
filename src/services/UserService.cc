@@ -11,6 +11,8 @@
 #include <trantor/net/EventLoop.h>
 #include <trantor/net/EventLoopThreadPool.h>
 
+using drogon_model::notes_db::Users;
+
 auto hashPassword(std::string password)
     -> drogon::Task<std::optional<std::string>> {
   try {
@@ -45,8 +47,7 @@ auto verifyPassword(std::string password, std::string password_hash)
   co_return true;
 }
 
-auto ApplyPublicUserData(UserDto &&new_user_info,
-                         drogon_model::notes_db::Users &user) -> void {
+auto ApplyPublicUserData(UserDto &&new_user_info, Users &user) -> void {
   if (new_user_info.username_)
     user.setUsername(std::move(*new_user_info.username_));
   if (new_user_info.age_)
@@ -55,8 +56,7 @@ auto ApplyPublicUserData(UserDto &&new_user_info,
     user.setPhone(std::move(*new_user_info.phone_));
 }
 
-auto ApplyPrivateUserData(UserDto &&new_user_info,
-                          drogon_model::notes_db::Users &user)
+auto ApplyPrivateUserData(UserDto &&new_user_info, Users &user)
     -> drogon::Task<bool> {
   if (new_user_info.email_)
     user.setEmail(std::move(*new_user_info.email_));
@@ -106,9 +106,8 @@ auto UserService::authorizeUser(std::shared_ptr<Json::Value> payload)
 }
 
 auto UserService::getUserById(int pk)
-    -> drogon::Task<std::pair<std::optional<drogon_model::notes_db::Users>,
-                              drogon::HttpStatusCode>> {
-  drogon_model::notes_db::Users user;
+    -> drogon::Task<std::pair<std::optional<Users>, drogon::HttpStatusCode>> {
+  Users user;
   try {
     auto deletions = co_await user_repo_ptr->getById(pk);
     co_return std::make_pair(deletions, drogon::HttpStatusCode::k200OK);
@@ -139,7 +138,7 @@ auto UserService::registerUser(std::shared_ptr<Json::Value> payload)
   if (!password_hash)
     co_return std::make_pair(std::nullopt,
                              drogon::HttpStatusCode::k500InternalServerError);
-  drogon_model::notes_db::Users user;
+  Users user;
   user.updateByMasqueradedJson(
       j, {"", "username", "email", "", "", "", "login", "", ""});
   user.setPasswordHash(std::move(*password_hash));
@@ -160,7 +159,7 @@ auto UserService::registerUser(std::shared_ptr<Json::Value> payload)
 
 auto UserService::editPublicData(UserDto &&new_user_info)
     -> drogon::Task<std::pair<std::optional<UserDto>, drogon::HttpStatusCode>> {
-  drogon_model::notes_db::Users current_user;
+  Users current_user;
   try {
     current_user = co_await user_repo_ptr->getById(*new_user_info.id_);
   } catch (const drogon::orm::UnexpectedRows &e) {
@@ -189,7 +188,7 @@ auto UserService::editPublicData(UserDto &&new_user_info)
 
 auto UserService::editPrivateData(UserDto &&new_user_info)
     -> drogon::Task<std::pair<std::optional<UserDto>, drogon::HttpStatusCode>> {
-  drogon_model::notes_db::Users current_user;
+  Users current_user;
   try {
     current_user = co_await user_repo_ptr->getById(*new_user_info.id_);
   } catch (const drogon::orm::UnexpectedRows &e) {

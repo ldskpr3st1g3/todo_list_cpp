@@ -1,9 +1,9 @@
 #include "controllers/UserController.h"
+#include "plugins/TokenServicePlugin.h"
+#include "plugins/UserServicePlugin.h"
 #include "utils/JsonBuilder.h"
 #include "utils/JsonValidate.h"
 #include "utils/ResponseBuilder.h"
-#include "plugins/TokenServicePlugin.h"
-#include "plugins/UserServicePlugin.h"
 #include <cstdint>
 #include <drogon/HttpRequest.h>
 #include <drogon/HttpResponse.h>
@@ -73,7 +73,6 @@ auto UserController::Authorization(const drogon::HttpRequestPtr request)
   }
 }
 
-// Доделать std::move(json_ptr["refresh_token"].asString());
 auto UserController::Refresh(const drogon::HttpRequestPtr request)
     -> drogon::Task<drogon::HttpResponsePtr> {
   auto json_ptr = request->getJsonObject();

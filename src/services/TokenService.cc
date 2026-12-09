@@ -7,6 +7,8 @@
 #include <sodium.h>
 #include <trantor/utils/Date.h>
 
+using drogon_model::notes_db::RefreshTokens;
+
 auto TokenService::generateAccessTokenString(std::string &token, int32_t pk)
     -> void {
   token =
@@ -38,18 +40,17 @@ auto TokenService::generateRefreshTokenString() -> std::string {
   return token;
 }
 
-auto TokenService::getRefreshString(int32_t pk)
-    -> drogon_model::notes_db::RefreshTokens {
+auto TokenService::getRefreshString(int32_t pk) -> RefreshTokens {
   std::string newRefreshTokenString = generateRefreshTokenString();
-  drogon_model::notes_db::RefreshTokens refresh_token;
+  RefreshTokens refresh_token;
   refresh_token.setToken(newRefreshTokenString);
   refresh_token.setUserId(pk);
   refresh_token.setExpiresAt(trantor::Date::now().after(30 * 24 * 3600));
   return refresh_token;
 }
 
-auto TokenService::insertRefreshToken(
-    drogon_model::notes_db::RefreshTokens &&token) -> drogon::Task<void> {
+auto TokenService::insertRefreshToken(RefreshTokens &&token)
+    -> drogon::Task<void> {
   try {
     co_await token_repo_ptr->insert(std::move(token));
   } catch (const drogon::orm::DrogonDbException &e) {
@@ -85,7 +86,7 @@ auto TokenService::generateTokens(int32_t pk)
 auto TokenService::RotateTokens(std::string &&refresh_token_string)
     -> drogon::Task<
         std::pair<std::optional<Json::Value>, drogon::HttpStatusCode>> {
-  drogon_model::notes_db::RefreshTokens old_token;
+  RefreshTokens old_token;
   try {
     old_token = co_await token_repo_ptr->GetRefreshToken(
         std::move(refresh_token_string));

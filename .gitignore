@@ -574,9 +574,14 @@ __pycache__/
 *.egg-info/
 dist/
 build/
+build_app/
 
 
 # tests
 tests/test_config.json
 
 config.json
+config/
+
+reviews/
+
