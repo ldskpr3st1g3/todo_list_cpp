@@ -1,7 +1,13 @@
 venv/
+.venv/
 __pycache__/
 .pytest_cache/
 .git/
 .gitignore
 .dockerignore
+.cache/
+build/
+build_app/
+compile_commands.json
+reviews/
 *.md
